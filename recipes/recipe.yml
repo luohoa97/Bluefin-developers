@@ -28,12 +28,24 @@ modules:
   #
   # The beta-release RPM itself lives under the -stable/ tree.
   # Proton's signing key is imported first so this stays gpgcheck-clean.
+  #
+  # The RPM version is NOT hardcoded: Proton deletes the old file on every
+  # bump (1.0.4 -> 1.0.5 broke the 2026-11-29 build with a 404), so the
+  # newest filename is read from the directory index instead.
   # ------------------------------------------------------------------
   - type: script
     snippets:
-      - curl -fsSL "https://repo.protonvpn.com/fedora-$(rpm -E %fedora)-stable/public_key.asc" -o /tmp/protonvpn.asc
-      - rpm --import /tmp/protonvpn.asc
-      - dnf install -y "https://repo.protonvpn.com/fedora-$(rpm -E %fedora)-stable/protonvpn-beta-release/protonvpn-beta-release-1.0.4-1.noarch.rpm"
+      - |
+        set -euo pipefail
+        base="https://repo.protonvpn.com/fedora-$(rpm -E %fedora)-stable"
+        curl -fsSL "$base/public_key.asc" -o /tmp/protonvpn.asc
+        rpm --import /tmp/protonvpn.asc
+        rpm_name=$(curl -fsSL "$base/protonvpn-beta-release/" \
+          | grep -oE 'protonvpn-beta-release-[0-9][0-9.]*-[0-9]+\.noarch\.rpm' \
+          | sort -uV | tail -n1)
+        [ -n "$rpm_name" ] || { echo "no protonvpn-beta-release RPM found at $base" >&2; exit 1; }
+        echo "Installing $rpm_name"
+        dnf install -y "$base/protonvpn-beta-release/$rpm_name"
 
   # ------------------------------------------------------------------
   # Packages
