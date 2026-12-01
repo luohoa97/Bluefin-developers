@@ -225,6 +225,27 @@ modules:
         pvpn --help >/dev/null && echo "pvpn installed to /usr/bin"
 
   # ------------------------------------------------------------------
+  # WORKAROUND: remove gnome-keyring so oo7 is the only Secret Service.
+  #
+  # bluefin-dx ships oo7 without gnome-keyring. proton-vpn-cli requires
+  # python3-proton-keyring-linux, which hard-requires gnome-keyring and so
+  # brings it back. gnome-keyring then took the org.freedesktop.secrets
+  # name, oo7-daemon quit with "name already taken", and the login keyring
+  # stayed locked.
+  #
+  # --nodeps leaves that requirement unmet in the rpm database, so this
+  # runs after the other package steps. Delete this module once Proton's
+  # package accepts oo7.
+  # ------------------------------------------------------------------
+  - type: script
+    snippets:
+      - |
+        set -euo pipefail
+        rpm -q oo7-daemon pam_oo7 oo7-portal
+        rpm -e --nodeps gnome-keyring
+        rpm -q proton-vpn-cli python3-proton-keyring-linux
+
+  # ------------------------------------------------------------------
   # composefs backend support.
   #
   # bootc's composefs backend mounts the root from the initramfs via
